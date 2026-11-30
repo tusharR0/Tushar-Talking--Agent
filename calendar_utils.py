@@ -1,36 +1,41 @@
-import datetime
+import json
 import os
-from google.oauth2 import service_account  # type: ignore
-from googleapiclient.discovery import build  # type: ignore
+from pathlib import Path
 
-# 🔐 Google Calendar API scope
-SCOPES = ['https://www.googleapis.com/auth/calendar']
+from google.oauth2 import service_account
+from googleapiclient.discovery import build
 
-# ✅ Path to credentials.json (must match uploaded path in Render)
-SERVICE_ACCOUNT_FILE = "credentials.json"
+SCOPES = ["https://www.googleapis.com/auth/calendar"]
 
-# ✅ Authenticate using service account credentials
-credentials = service_account.Credentials.from_service_account_file(
-    SERVICE_ACCOUNT_FILE, scopes=SCOPES
-)
+def _load_credentials():
+    """Load service account credentials from a host secret or local credentials file."""
+    credentials_json = os.getenv("GOOGLE_SERVICE_ACCOUNT_JSON")
+    if credentials_json:
+        info = json.loads(credentials_json)
+        return service_account.Credentials.from_service_account_info(info, scopes=SCOPES)
 
-# ✅ Build the Google Calendar service
-service = build('calendar', 'v3', credentials=credentials)
+    credentials_path = Path(os.getenv("GOOGLE_APPLICATION_CREDENTIALS", "credentials.json"))
+    if credentials_path.is_file():
+        return service_account.Credentials.from_service_account_file(
+            str(credentials_path), scopes=SCOPES
+        )
 
-# ✅ Use 'primary' calendar associated with the service account
-calendar_id = 'primary'
+    raise RuntimeError(
+        "Google Calendar credentials are missing. Configure GOOGLE_SERVICE_ACCOUNT_JSON "
+        "in the hosting environment or add credentials.json for local development."
+    )
 
-# ✅ Optional: Return dummy free slots
+credentials = _load_credentials()
+service = build("calendar", "v3", credentials=credentials, cache_discovery=False)
+calendar_id = os.getenv("GOOGLE_CALENDAR_ID", "primary")
+
 def get_free_slots():
     return ["Tomorrow 3PM", "Friday 4PM"]
 
-# ✅ Function to book an event
 def book_event(start_time, end_time, summary):
     event = {
-        'summary': summary,
-        'start': {'dateTime': start_time, 'timeZone': 'Asia/Kolkata'},
-        'end': {'dateTime': end_time, 'timeZone': 'Asia/Kolkata'}
+        "summary": summary,
+        "start": {"dateTime": start_time, "timeZone": "Asia/Kolkata"},
+        "end": {"dateTime": end_time, "timeZone": "Asia/Kolkata"},
     }
     return service.events().insert(calendarId=calendar_id, body=event).execute()
-
-
