@@ -13,5 +13,3 @@ services:
         sync: false
       - key: GOOGLE_CALENDAR_ID
         value: primary
-      - key: FRONTEND_ORIGIN
-        sync: false
