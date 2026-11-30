@@ -1,36 +1,41 @@
 import json
 import os
-from pathlib import Path
 
 from google.oauth2 import service_account
 from googleapiclient.discovery import build
 
 SCOPES = ["https://www.googleapis.com/auth/calendar"]
 
+
 def _load_credentials():
-    """Load service account credentials from a host secret or local credentials file."""
-    credentials_json = os.getenv("GOOGLE_SERVICE_ACCOUNT_JSON")
+    # Production: store the full service-account JSON in Render as
+    # GOOGLE_CREDENTIALS_JSON. Local development can use GOOGLE_APPLICATION_CREDENTIALS
+    # pointing to a credentials file that is NOT committed to Git.
+    credentials_json = os.getenv("GOOGLE_CREDENTIALS_JSON")
     if credentials_json:
         info = json.loads(credentials_json)
         return service_account.Credentials.from_service_account_info(info, scopes=SCOPES)
 
-    credentials_path = Path(os.getenv("GOOGLE_APPLICATION_CREDENTIALS", "credentials.json"))
-    if credentials_path.is_file():
+    credentials_path = os.getenv("GOOGLE_APPLICATION_CREDENTIALS", "credentials.json")
+    if os.path.isfile(credentials_path):
         return service_account.Credentials.from_service_account_file(
-            str(credentials_path), scopes=SCOPES
+            credentials_path, scopes=SCOPES
         )
 
     raise RuntimeError(
-        "Google Calendar credentials are missing. Configure GOOGLE_SERVICE_ACCOUNT_JSON "
-        "in the hosting environment or add credentials.json for local development."
+        "Google Calendar credentials are not configured. Set GOOGLE_CREDENTIALS_JSON "
+        "in the hosting service environment."
     )
+
 
 credentials = _load_credentials()
 service = build("calendar", "v3", credentials=credentials, cache_discovery=False)
 calendar_id = os.getenv("GOOGLE_CALENDAR_ID", "primary")
 
+
 def get_free_slots():
     return ["Tomorrow 3PM", "Friday 4PM"]
+
 
 def book_event(start_time, end_time, summary):
     event = {
